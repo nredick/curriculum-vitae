@@ -306,4 +306,4 @@ TSWLatexianTemp*
 #*Notes.bib
 
 old/
-*.bbl-SAVE-ERROR
+*.*-SAVE-ERROR

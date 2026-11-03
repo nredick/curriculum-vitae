@@ -1,106 +1,98 @@
-% cv.sty
-\ProvidesPackage{cv}
+%% cv.sty -- look and feel for cv.cls: colors, links, headings, bibliography
+\ProvidesPackage{cv}[2026/11/03 Academic curriculum vitae styling]
 
-% define colors
+%% ------------------------------------------------------------- colors
+% Black text throughout; the accent color is used only for hyperlinks.
 \RequirePackage{xcolor}
-\definecolor{accent}{HTML}{245998}
-\definecolor{white}{HTML}{FFFFFF}
-\definecolor{black}{HTML}{000000}
+\definecolor{accent}{HTML}{1F3F7A}
+\colorlet{halfblack}{black!50}
 
-\lightercolor{accent}{25}{lightaccent}
-\lightercolor{accent}{50}{darkaccent}
-\lightercolor{black}{50}{halfblack}
-
-% set paragraph indent, skip to zero
-\setlength{\parindent}{0pt}
-\setlength{\parskip}{0pt}
-\setlength{\baselineskip}{0pt}
-
-% set up hypperef links
+%% -------------------------------------------------------------- links
 \hypersetup{
-    colorlinks,
-    breaklinks,
-    urlcolor=accent,
+    colorlinks=true,
+    breaklinks=true,
     linkcolor=accent,
+    urlcolor=accent,
+    citecolor=accent,
 }
 
-% todo: underline all links (but not the chain icon)
-% \makeatletter
-% \patchcmd{\hyper@link@}
-%   {{\Hy@tempb}{#4}}
-%   {{\Hy@tempb}{\underline{#4}}}
-%   {}{}
-% \makeatother
-
-% style section headings
+%% ---------------------------------------------------- section headings
+% SECTION: bold, letter-spaced capitals over a thin rule
+% Subsection: bold, mixed case          Subsubsection: italic
 \RequirePackage{titlesec}
-\RequirePackage{multicol}
-\RequirePackage{multirow}
-% \titleformat{⟨command⟩}[⟨shape⟩]{⟨format⟩}{⟨label⟩}{⟨sep⟩}{⟨before-code⟩}[⟨after-code⟩]
-\titleformat{\section}[block]{\color{accent}\large\scshape\raggedright}{}{0em}{}[\titlerule]
+\newcommand{\cv@sectionhead}[1]{\textls[60]{\MakeUppercase{#1}}}
+\titleformat{\section}[block]{\normalsize\bfseries\raggedright}{}{0em}{\cv@sectionhead}[\vspace{1pt}\titlerule]
+\titleformat{\subsection}[block]{\normalsize\scshape\bfseries\raggedright}{}{0em}{}
+\titleformat{\subsubsection}[block]{\normalsize\itshape\raggedright}{}{0em}{}
+\titlespacing*{\section}{0pt}{14pt plus 3pt minus 2pt}{6pt}
+\titlespacing*{\subsection}{0pt}{8pt plus 2pt minus 1pt}{4pt}
+\titlespacing*{\subsubsection}{0pt}{6pt plus 1pt}{3pt}
 
-% Subsection headings style
-\titleformat{\subsection}[block]
-  {\color{accent}\normalsize\itshape\scshape\raggedright} % format: italic, same accent color
-  {} % no label
-  {0em} % separation
-  {} % before-code
-  [] % after-code (no rule)
-
-\titlespacing{\section}{0pt}{2pt}{\defaultvspacing} % left, before, after
-
-\titlespacing*{\subsection}{0pt}{0pt}{0.75\defaultvspacing} % removes almost all extra space
-
-% bibliography spacing
-\setlength{\bibitemsep}{0.75ex} % spacing between items
-\setlength{\bibhang}{1.5em}               % hanging indent
-\setlength{\bibinitsep}{0pt}
+%% ------------------------------------------------------ bibliography
+% Entries hang by 1.5em, with no labels or numbers.
+\setlength{\bibitemsep}{4pt}
+\setlength{\bibhang}{1.5em}
 \setlength{\bibparsep}{0pt}
 
 \defbibenvironment{bibliography}
-  {\list
-     {}
-     {
-      \setlength{\leftmargin}{\bibhang}   % hanging indent
-    %   \setlength{\itemindent}{-\bibhang} % negative first line
-      \setlength{\itemsep}{\bibitemsep}  % space between items
-      \setlength{\parsep}{\bibparsep}
-      \setlength{\topsep}{0pt}           % remove extra space above
-      \setlength{\partopsep}{0pt}       % remove extra space above
-      \setlength{\parskip}{0pt}         % remove extra space after
-     }
-  }
-  {\endlist\vspace{\defaultvspacing}}
+  {\list{}{%
+     \setlength{\leftmargin}{\bibhang}%
+     \setlength{\itemindent}{-\bibhang}%
+     \setlength{\labelwidth}{0pt}%
+     \setlength{\labelsep}{0pt}%
+     \setlength{\itemsep}{\bibitemsep}%
+     \setlength{\parsep}{\bibparsep}%
+     \setlength{\topsep}{0pt}%
+     \setlength{\partopsep}{0pt}}}
+  {\endlist\addvspace{\defaultvspacing}}
   {\item}
 
-% add space before printbibliography text
-\renewcommand{\bibsetup}{}
+\renewcommand{\bibsetup}{\raggedright}
 
-% make it so that unpublished bib entries are treated as misc
+% show the event title (e.g. AGU23) and venue for talks and abstracts
+\renewbibmacro*{title}{%
+  \printfield{title}%
+  \iffieldundef{eventtitle}{}{\setunit~.\printfield{eventtitle}}%
+  \setunit{\adddot\space}%
+  \newunit}
+
+\DeclareFieldFormat{venue}{\textit{#1}}
+\DeclareFieldFormat{location}{#1}
+
+% @misc / @unpublished driver (talks, posters): title, note, type, venue, url, (date)
 \DeclareBibliographyAlias{unpublished}{misc}
+\DeclareSourcemap{\maps{\map{\step[typesource=unpublished, typetarget=misc]}}}
 
-\DeclareSourcemap{
-  \maps{
-    \map{
-      \step[typesource=unpublished, typetarget=misc]
-    }
-  }
-}
+\DeclareBibliographyDriver{misc}{%
+  \usebibmacro{bibindex}%
+  \usebibmacro{begentry}%
+  \usebibmacro{author/translator+others}%
+  \setunit{\printdelim{nametitledelim}}\newblock
+  \usebibmacro{title}%
+  \newunit\newblock
+  \printfield{note}%
+  \newunit\newblock
+  \iffieldundef{type}{}{\printfield{type}\setunit{\addcomma\space}}%
+  \iffieldundef{venue}{}{\printfield{venue}}%
+  \setunit{\adddot\space}\newblock
+  \usebibmacro{url+urldate}%
+  \setunit{\space}%
+  \printtext[parens]{\usebibmacro{date}}%
+  \newunit\newblock
+  \usebibmacro{addendum+pubstate}%
+  \setunit{\bibpagerefpunct}\newblock
+  \usebibmacro{pageref}%
+  \newunit\newblock
+  \iftoggle{bbx:related}
+    {\usebibmacro{related:init}\usebibmacro{related}}
+    {}%
+  \usebibmacro{finentry}}
 
-% fields that you don't want shown in the references
-\AtEveryBibitem{
-    \clearlist{address}
-    % \clearfield{date}
-    \clearfield{eprint}
-    %  \clearfield{isbn}
-    %  \clearfield{issn}
-    % \clearlist{location}
-    % \clearfield{month}
-    \clearfield{series}
-    \clearlist{language}
-    \clearfield{issue}
-    %  all three of these must be included to remove (visited on ...)
-    \clearfield{urldate}
-    \clearfield{urlyear}
-    \clearfield{urlmonth}
-}
+% fields that should not appear in the printed references
+\AtEveryBibitem{%
+  \clearlist{address}%
+  \clearfield{eprint}%
+  \clearfield{series}%
+  \clearlist{language}%
+  \clearfield{issue}%
+  \clearfield{urldate}\clearfield{urlyear}\clearfield{urlmonth}}

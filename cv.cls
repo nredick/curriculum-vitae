@@ -1,1067 +1,407 @@
+%% cv.cls -- classic academic curriculum vitae (vita)
+%%
+%% Layout engine, fonts, page setup and the data-entry commands.
+%% Look-and-feel (colors, headings, bibliography) lives in cv.sty.
+%%
+%% ENTRY COMMANDS (all take optional key=value pairs plus an optional
+%% description in braces; the description may hold \begin{cvitemize}):
+%%   \cvheader[firstname,lastname,subtitle,location,alignment]{contact lines}
+%%   \edu[degree,name,location,date,thesis,advisor,gpa,link]{description}
+%%   \experience[title,department,company,location,date,link]{description}
+%%   \award[title,organization,amount,date]{description}
+%%   \grant[title,agency,number,role,amount,date]{description}
+%%   \teaching[level,course,role,date,institution,location,link]{description}
+%%   \field[role,activity,who,location,length,date,link]{description}
+%%   \cert[title,organization,expiration,date,link]{description}
+%%   \skills[name]{content}
+%%   \cvitem[date]{text}            generic row; without date = full-width
+%%   \cvbib[printbibliography opts]{file.bib}
+%%   \cvboldauthor{Lastname}        bold your name in bibliographies
+%% Only the essentials print (date, degree/title, institution); everything else is
+%% accepted but hidden unless \cvdetailstrue is set in the preamble.
+%% Values containing commas or '=' must be wrapped in braces.
+%% The old `layout=` key is still accepted and ignored.
+
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesClass{cv}[2024/08/05 Academic cv LaTeX class]
+\ProvidesClass{cv}[2026/11/03 v1.6 Academic curriculum vitae class]
 
-% base class, font size
-% todo: make font size adjustable
-\LoadClass[12pt]{article}
+% pass options such as 12pt or a4paper through to the base class
+\DeclareOption*{\PassOptionsToClass{\CurrentOption}{article}}
+\ProcessOptions\relax
+\LoadClass[11pt]{article}
 
-% font family
-\RequirePackage[T1]{fontenc}
-% more font options: https://tug.org/FontCatalogue
-\RequirePackage[default]{sourcesanspro} % sans serif
-% \RequirePackage{charter} % serif
+%% ---------------------------------------------------------------- fonts
 
-% non-numbered pages
-% \pagenumbering{gobble}
+\RequirePackage{iftex}
+\ifPDFTeX
+    \RequirePackage[T1]{fontenc}
+    \RequirePackage{mathptmx}
+\else
+    \RequirePackage{fontspec}
+    \defaultfontfeatures{Ligatures=TeX}
+    \setmainfont{STIXTwoText}
+\fi
+\RequirePackage{microtype}
 
-% for more complex/optional inputs to commands
+%% ------------------------------------------------------------ utilities
 \RequirePackage{xparse}
-\RequirePackage{etoolbox} % for AtBeginEnvironment defs, etc.
-\RequirePackage{keyval} % for key-value arguments
-\RequirePackage{fancyhdr} % for footer (last updated)
-\RequirePackage{lastpage} % for page numbering
+\RequirePackage{etoolbox}
+\RequirePackage{keyval}
+\RequirePackage{xcolor}
+\RequirePackage{enumitem}
+\RequirePackage{fancyhdr}
+\RequirePackage{lastpage}
 
-% page geometry/margins
-% todo: make margins adjustable
-\RequirePackage[
-    a4paper,
-    left=0.5in,
-    right=0.5in,
-    top=0.5in,
-    bottom=0.5in,
-    footskip=18pt,
-]{geometry}
-
-% switch-case implementation (https://tex.stackexchange.com/a/420399)
-\RequirePackage{xifthen}
-
-\newcommand{\ifequals}[4]{\ifthenelse{\equal{#1}{#2}}{#3}{#4}}
-\newcommand{\case}[2]{#1 #2} % dummy, so there is something to overwrite
-
-\newenvironment{switch}[1]{%
-    \renewcommand{\case}[2]{\ifequals{#1}{##1}{##2}{}}%
-}{}
-
-% clickable links
-\RequirePackage[draft=false]{hyperref}
-
-% more efficient compilation for links
-\RequirePackage{bookmark}
-
-% date formatting
-% todo: make date formatting adjustable
-% https://ca.mirrors.cicku.me/ctan/macros/latex/contrib/isodate/isodate.pdf
+%% ------------------------------------------------------------ dates
+% \daterange{2020/01}{2021/03}, \formatdate{...} etc. (isodate package).
+% Input format yyyy/mm/dd; months print abbreviated; range sign is an en dash.
 \RequirePackage[english,num]{isodate}
-\dateinputformat{tex} % (yyyy/mm/dd)
+\dateinputformat{tex}
 \isorangesign{\textendash}
 \origdate
 \printdayoff
-
-% Redefine month names for English (abbreviated with periods)
-\makeatletter
 \def\month@english{%
   \ifcase\month\or
   Jan\or Feb\or Mar\or Apr\or May\or Jun\or Jul\or Aug\or Sept\or Oct\or Nov\or Dec\fi}
-\makeatother
 
-% icons
-\RequirePackage{fontawesome5}
-\RequirePackage{academicons}
+%% ------------------------------------------------------- page geometry
+% Letter paper (use \documentclass[a4paper]{cv} for A4), 1in margins.
+% Override in the preamble with \geometry{...}.
+\RequirePackage[margin=1in]{geometry}
+\setlength{\headheight}{14pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\AtBeginDocument{\raggedright}   % no stretched word spacing in hanging lines
+\hfuzz=11in                      % silence overfull-box warnings for long URLs
+\setcounter{secnumdepth}{0}      % headings are never numbered
 
-% skill bars
-\RequirePackage{tikz}
+%% ------------------------------------------------------------ hyperlinks
+\RequirePackage[draft=false]{hyperref}
+\RequirePackage{bookmark}
+\IfFileExists{xurl.sty}{\RequirePackage{xurl}}{}   % allow URLs to break anywhere
 
-% publications import
-\RequirePackage[ % References
-    backend=biber,
-    style=nature, % apa, nature, ieee, chicago-authordate, etc.
-    sorting=ydnt, % Sort by year (descending), name, title
-    % labeldate=year,
-    date=year,
-]{biblatex}
-% \addbibresource{publications.bib}
+%% ----------------------------------------------------------- biblatex
 \RequirePackage{csquotes}
+\RequirePackage[
+    backend=biber,
+    style=nature,     % nature, authoryear, numeric, ieee, ...
+    sorting=ydnt,     % year (descending), name, title
+    date=year,
+    maxnames=99,      % a CV lists every author
+]{biblatex}
 
-% table settings
-\RequirePackage{supertabular,tabularx}
+%% ------------------------------------------------- spacing and constants
+\newcommand{\defaultvspacing}{2pt}      % gap between entries
+\newcommand{\defaultitemvspacing}{2pt}  % gap between \cvitem rows
+\newcommand{\defaulthspacing}{0.4em}    % space around \separator
+\newcommand{\defaultseparator}{\textbullet}
+\newcommand{\defaultbullet}{\textendash}
+\newlength{\cvdatewidth}                % width of the left (date) column
+\setlength{\cvdatewidth}{1.25in}
+\newlength{\cvskillwidth}               % width of the \skills label column
+\setlength{\cvskillwidth}{1.75in}
 
-% centered version of 'X' col. type
-\newcolumntype{C}{>{\centering\arraybackslash}X}
-
-%% set default spacing
-% set default vertical spacing
-\newcommand{\defaultvspacing}{6pt}
-
-% set default horizontal spacing
-\newcommand{\defaulthspacing}{2pt}
-
-% define a default separator
-\RequirePackage{graphicx}
-\newcommand{\defaultseparator}{|}
-\NewDocumentCommand{\separator}{
-        % O{0} % use spacing on either side, defaults to true
-        O{\defaultseparator} % character to use as separator
-    }{%
-    \hspace{\defaulthspacing}#1\hspace{\defaulthspacing}
-    % \begin{switch}{#1}
-    %     \case{0}{
-    %         #2 % sep
-    %     }
-    %     \case{1}{
-    %         \hspace{0.1em}#2\hspace{0.1em}
-    %     }
-    % \end{switch}
-}
-
-% define a default link icon
-\newcommand{\defaultlinkicon}{\faLink}
-\NewDocumentCommand{\linkicon}{
-        O{\defaultlinkicon} % character to use as link icon
-    }{%
-    \small\ #1
-}
-
-\newenvironment{tightcenter}{%
-  \setlength\topsep{0pt}
-  \setlength\parskip{0pt}
-  \begin{center}
-}{%
-  \end{center}
-}
-
-% smaller superscript
-\newcommand{\ssup}[1]{%
-  \texorpdfstring{\textsuperscript{\scriptsize #1}}{#1}%
-}
-
-% define custom itemize
-\RequirePackage{enumitem}
-\newlist{cvitemize}{itemize}{1}
-
-% adjust 'label' to use the default bullet
-\newcommand{\defaultbullet}{--}
-\setlist[cvitemize,1]{partopsep=0pt, topsep=0pt, noitemsep=0pt, nolistsep=0pt, left=0pt, label=\defaultbullet}
-
-% color functions
-\newcommand{\lightercolor}[3]{% Reference Color, Percentage, New Color Name
-    \colorlet{#3}{#1!#2!white}
-}
-
-\newcommand{\darkercolor}[3]{% Reference Color, Percentage, New Color Name
-    \colorlet{#3}{#1!#2!black}
-}
-
-% format links
-% todo: fix l/r padding issue
-\newcommand{\formatlinks}[1]{
-    % \small\begin{tabular}{@{}c@{}}#1\end{tabular}
-    \mbox{\small#1}
-}
-
-\makeatletter
-% todo add a subtitle (i.e. curriculum vitae)
-% Define key-value pairs for the cv header
-\define@key{cvheader}{alignment}[c]{\def\RH@alignment{#1}}
-\define@key{cvheader}{firstname}{\def\RH@firstname{#1}}
-\define@key{cvheader}{lastname}{\def\RH@lastname{#1}}
-\define@key{cvheader}{subtitle}{\def\RH@subtitle{#1}}
-\define@key{cvheader}{location}[]{\def\RH@location{#1}}
-\define@key{cvheader}{locationicon}[]{\def\RH@locationicon{#1}}
-
-% cv header command with key-value pairs and a group of links
-% todo: should i make links optional?
-\NewDocumentCommand{\cvheader}{O{} m}{
-    \setkeys{cvheader}{alignment=c,firstname=,lastname=,subtitle=,location=,locationicon=,#1}
-    \begin{switch}{\RH@alignment}
-        \case{c}{
-            \begin{center}
-                \LARGE{\scshape\RH@firstname~\RH@lastname}
-                \ifx\RH@subtitle\empty
-                \else
-                    \\ \color{halfblack}\normalsize{\scshape\RH@subtitle}
-                \fi
-                \ifx\RH@location\empty
-                \else
-                    \smallbreak
-                    \normalsize\RH@location
-                \fi
-                \formatlinks{#2}
-            \end{center}
-        }
-        \case{l}{
-            \begin{flushleft}
-                \LARGE{\scshape\RH@firstname~\RH@lastname}
-                \ifx\RH@subtitle\empty
-                \else
-                    \\ \color{halfblack}\normalsize{\scshape\RH@subtitle}
-                \fi
-                \ifx\RH@location\empty
-                \else
-                    \smallbreak
-                    \normalsize\RH@location
-                \fi
-                \formatlinks{#2}
-            \end{flushleft}
-        }
-        \case{r}{
-            \begin{flushright}
-                \LARGE{\scshape\RH@firstname~\RH@lastname}
-                \ifx\RH@subtitle\empty
-                \else
-                    \\ \color{halfblack}\normalsize{\scshape\RH@subtitle}
-                \fi
-                \ifx\RH@location\empty
-                \else
-                    \smallbreak
-                    \normalsize\RH@location
-                \fi
-                \formatlinks{#2}
-            \end{flushright}
-        }
-    \end{switch}
-    \vspace{-0.3cm}
-}
-
-% inline location def
-\NewDocumentCommand{\inlinelocation}{m O{\faIcon{map-marker-alt}}}{
-    #2\ #1
-}
-
-% define cv header link
-\NewDocumentCommand{\cvheaderlink}{m m o}{%
-    % #1: The URL or link destination (required)
-    % #2: The link text (required)
-    % #3: Optional icon or additional text before the link text (optional)
-
-    % Check if the optional argument #3 (icon) is provided
-    \ifx#3\empty
-        % No icon provided
-        \href{#1}{#2}
+% Year-only dates: put \cvyearsonly in the preamble. \daterange and \printdate
+% then print just the year(s): 2020--2023, 2013--, 2025--present, 2024.
+% (Dates typed as plain text, e.g. {Sept 2024--Jun 2025}, are left as typed.)
+\newif\ifcvyearsonly
+\newcommand{\cv@setyear}[2]{%        {macro to define}{date}
+    \in@{/}{#2}\ifin@\cv@@setyear#1#2/\@nil\else\def#1{#2}\fi}
+\def\cv@@setyear#1#2/#3\@nil{\def#1{#2}}
+% robust commands: capture the inner definitions (their names end in a space)
+\expandafter\let\expandafter\cv@isodaterange\csname daterange \endcsname
+\expandafter\let\expandafter\cv@isoprintdate\csname printdate \endcsname
+\DeclareRobustCommand*\daterange[2]{%
+    \ifcvyearsonly
+        \cv@setyear\cv@ya{#1}\cv@setyear\cv@yb{#2}%
+        \ifx\cv@yb\empty\cv@ya\textendash
+        \else\ifx\cv@ya\cv@yb\cv@ya\else\cv@ya\textendash\cv@yb\fi\fi
     \else
-        % Icon provided
-        \href{#1}{#3~#2}
-    \fi
-}
-
-% define a command for creating an education block
-\makeatletter
-% Define key-value pairs for the education block
-\define@key{edu}{layout}[2]{\def\SH@layout{#1}} % Default layout is 2
-\define@key{edu}{name}{\def\SH@name{#1}} % edu Name
-\define@key{edu}{date}{\def\SH@date{#1}} % Date
-\define@key{edu}{location}[]{\def\SH@location{#1}} % edu Location (optional)
-\define@key{edu}{gpa}[]{\def\SH@gpa{#1}} % GPA (optional)
-\define@key{edu}{degree}[]{\def\SH@degree{#1}} % Degree (optional)
-
-% edu command with key-value pairs and a separate description argument
-\NewDocumentCommand{\edu}{O{} m}{
-    \setkeys{edu}{layout=2,name=,date=,location=,gpa=,degree=,#1}
-
-    % Determine the layout based on the `layout` key
-    \begin{switch}{\SH@layout}
-        \case{1}{
-            % Case for 1-line layout
-            \begin{tabularx}{\textwidth}{@{}lXr@{}}
-                % Display the edu name in bold and location in italic
-                \textbf{\SH@name},~\textit{\SH@location}
-                % Optionally include the degree if provided
-                \ifx\SH@degree\empty
-                    % Do nothing if degree is empty
-                \else
-                    \separator\SH@degree
-                \fi
-                % Align GPA and date on the right
-                & \hfill
-                & \ifx\SH@gpa\empty
-                    \SH@date
-                \else
-                    \SH@gpa\,\separator\SH@date
-                \fi
-            \end{tabularx}
-
-            % Handle the description as a separate argument if provided
-            \ifx#2\empty
-                % Do nothing if #2 is empty
-            \else
-                #2
-            \fi
-        }
-        \case{2}{
-            % Case for 2-line layout (default)
-            \begin{tabularx}{\textwidth}{@{}lXr@{}}
-                % Display the edu name in bold
-                \textbf{\SH@name}
-                % Optionally include the degree if provided
-                % \ifcsname SH@degree\endcsname
-                %     \separator \SH@degree
-                % \else
-                %     % Do nothing if degree is empty
-                % \fi
-                \ifx\SH@degree\empty
-                    % Do nothing if degree is empty
-                \else
-                    \separator \SH@degree
-                \fi
-                % Align the date on the right
-                & \hfill
-                & \SH@date \\ % edu Name and Date
-                % Display the edu location in italic and GPA
-                \textit{\SH@location}
-                & \hfill
-                & \ifx\SH@gpa\empty
-                    % Do nothing if GPA is empty
-                \else
-                    \SH@gpa
-                \fi
-            \end{tabularx}
-
-            % Handle the description as a separate argument if provided
-            \ifx#2\empty
-                % Do nothing if #2 is empty
-            \else
-                #2
-            \fi
-        }
-        \case{3}{
-            % todo make it possible to set the minipage proportions
-            \begin{minipage}[t]{0.20\textwidth} % 10% width
-                % Content for the first minipage
-                \SH@date
-            \end{minipage}%
-            \hfill
-            \begin{minipage}[t]{0.77\textwidth} % 90% width
-                % Content for the second minipage
-                \ifx\SH@degree\empty
-                    % if no degree provided, just use institution name
-                    \begin{tabularx}{\textwidth}{@{}lXr@{}}
-                        \textbf{\SH@name}
-                        \ifx\SH@gpa\empty
-                            % do nothing
-                        \else
-                            ~(\SH@gpa)
-                        \fi
-                        & \hfill
-                        \ifx\SH@location\empty
-                            % do nothing
-                        \else
-                            \textit{\SH@location}
-                        \fi
-                    \end{tabularx}
-                \else
-                    \begin{tabularx}{\textwidth}{@{}lXr@{}}
-                        \textbf{\SH@degree}
-                        \ifx\SH@gpa\empty
-                            % do nothing
-                        \else
-                            ~(\SH@gpa)
-                        \fi
-                        & \hfill
-                        & \SH@name
-                        \ifx\SH@location\empty
-                            % do nothing
-                        \else
-                            ~\separator \textit{\SH@location}
-                        \fi
-                    \end{tabularx}
-                \fi
-
-                % Handle the description as a separate argument if provided
-                \ifx#2\empty
-                    % Do nothing if #2 is empty
-                \else
-                    #2
-                \fi
-            \end{minipage}
-        }
-    \end{switch}
-
-    % Add vertical spacing after the entry
-    \vspace{\defaultvspacing}
-}
-\makeatother
-
-
-\makeatletter
-% Define key-value pairs for the experience block
-\define@key{experience}{layout}[2]{\def\EX@layout{#1}} % Default layout is 2
-\define@key{experience}{title}{\def\EX@title{#1}} % Job Title
-\define@key{experience}{company}{\def\EX@company{#1}} % Company Name
-\define@key{experience}{location}{\def\EX@location{#1}} % Location
-\define@key{experience}{date}{\def\EX@date{#1}} % Date
-\define@key{experience}{link}[]{\def\EX@link{#1}} % Link to company website (optional)
-
-% Experience command with key-value pairs and a separate description argument
-\NewDocumentCommand{\experience}{O{} m}{
-    \setkeys{experience}{layout=2,title=,company=,location=,date=,link=,#1}
-
-    % Determine the layout based on the `layout` key
-    \begin{switch}{\EX@layout}
-        \case{1}{
-            % Case for 1-line layout
-            \begin{tabularx}{\textwidth}{@{}lXr@{}}
-                % Display the job title in bold and company name
-                \textbf{\EX@title}\ @\ \EX@company
-                % Check if the link is non-empty
-                \ifx\EX@link\empty
-                    % Do nothing if link is empty
-                \else
-                    % If link is provided, insert icon with href
-                    ~\href{\EX@link}{\linkicon}
-                \fi
-                % Align the location and date on the right
-                & \hfill
-                & \textit{\EX@location} \separator \EX@date
-            \end{tabularx}
-
-            % Add the description within the 1-line layout
-            \ifx#2\empty
-                % Do nothing if #2 is empty
-            \else
-                #2
-            \fi
-        }
-        \case{2}{
-            % Case for 2-line layout (default)
-            \begin{tabularx}{\textwidth}{@{}lXr@{}}
-                % Display the job title in bold
-                \textbf{\EX@title}
-                % Align the date on the right
-                & \hfill
-                & \EX@date \\ % Job Title and Date
-                % Display the company name and location
-                \EX@company
-                % Optionally include the company website link if provided
-                % Check if the link is non-empty
-                \ifx\EX@link\empty
-                    % Do nothing if link is empty
-                \else
-                    % If link is provided, insert icon with href
-                    ~\href{\EX@link}{\linkicon}
-                \fi
-                & \hfill
-                & \textit{\EX@location}
-            \end{tabularx}
-
-            % Add the description within the 2-line layout
-            \ifx#2\empty
-                % Do nothing if #2 is empty
-            \else
-                #2
-            \fi
-        }
-        \case{3}{
-            % todo make it possible to set the minipage proportions
-            \begin{minipage}[t]{0.20\textwidth} % 10% width
-                % Content for the first minipage
-                \EX@date
-            \end{minipage}%
-            \hfill
-            \begin{minipage}[t]{0.77\textwidth} % 90% width
-                % Content for the second minipage
-                \begin{tabularx}{\textwidth}{@{}lXr@{}}
-                    \textbf{\EX@title} @ %\EX@company
-                    \ifx\EX@link\empty
-                        \EX@company% Do nothing if link is empty
-                    \else
-                        % If link is provided, insert icon with href
-                        % \EX@company ~\href{\EX@link}{\linkicon}
-                        ~\href{\EX@link}{\EX@company}
-                    \fi
-                    & \hfill
-                    & \textit{\EX@location}
-                \end{tabularx}
-                % Handle the description as a separate argument if provided
-                \ifx#2\empty
-                    % Do nothing if #2 is empty
-                \else
-                    #2
-                \fi
-            \end{minipage}
-        }
-    \end{switch}
-
-    % Add vertical spacing after the entry
-    \vspace{\defaultvspacing}
-}
-\makeatother
-
-% block for award item
-\makeatletter
-% Define key-value pairs for the award block
-\define@key{award}{layout}[2]{\def\AW@layout{#1}} % Default layout is 2
-\define@key{award}{title}{\def\AW@title{#1}} % Award Title
-\define@key{award}{organization}{\def\AW@organization{#1}} % Awarding Organization
-\define@key{award}{date}{\def\AW@date{#1}} % Date
-\define@key{award}{amount}[]{\def\AW@amount{#1}} % Award amount (optional)
-
-% Award command with key-value pairs and a separate description argument
-\NewDocumentCommand{\award}{O{} m}{
-    \setkeys{award}{layout=2,title=,organization=,date=,amount=,#1}
-
-    % Determine the layout based on the `layout` key
-    \begin{switch}{\AW@layout}
-        \case{1}{
-            % Case for 1-line layout
-            \begin{tabularx}{\textwidth}{@{}lXr@{}}
-                % Display the award title and organization
-                \textit{\AW@title},\ \AW@organization
-                % Optionally include the amount if provided
-                \ifx\AW@amount\empty
-                    % Do nothing if amount is not provided
-                \else
-                    ~(\AW@amount) % Add amount in parentheses if provided
-                \fi
-                % Align the date on the right
-                & \hfill
-                & \AW@date
-            \end{tabularx}
-
-            % Description as a separate argument
-            \ifx#2\empty
-                % Do nothing if no description
-            \else
-                #2
-            \fi
-        }
-        \case{2}{
-            % Case for 2-line layout (default)
-            \begin{tabularx}{\textwidth}{@{}lXr@{}}
-                % Display the award title
-                \textit{\AW@title}
-                % Align the date on the right
-                & \hfill
-                & \AW@date \\ % Award Title and Date
-                % Display the awarding organization
-                \AW@organization
-                % Optionally include the amount if provided
-                & \hfill
-                & \ifx\AW@amount\empty
-                    % Do nothing if no amount
-                \else
-                    \AW@amount
-                \fi
-            \end{tabularx}
-
-            % Description as a separate argument
-            \ifx#2\empty
-                % Do nothing if no description
-            \else
-                #2
-            \fi
-        }
-    \end{switch}
-
-}
-\makeatother
-
-
-% build skill bars
-\makeatletter
-% Define key-value pairs for the skill bar
-\define@key{skillbar}{width}[5]{\def\SKB@width{#1}}      % Default width is 5
-\define@key{skillbar}{height}[0.45]{\def\SKB@height{#1}}  % Default height is 11
-\define@key{skillbar}{rounding}[6.5pt]{\def\SKB@rounding{#1}}  % Skill percent (default is 6.5pt)
-\define@key{skillbar}{percent}[50]{\def\SKB@percent{#1}}  % Skill percent (default is 50)
-\define@key{skillbar}{layout}[1]{\def\SKB@layout{#1}}     % Default layout is 1
-
-% Skill bar command with key-value pairs and a separate description argument
-\NewDocumentCommand{\skillbar}{O{} m}{
-    \setkeys{skillbar}{width=5,height=0.45,rounding=6.5pt,percent=50,layout=1,#1}
-
-    \begin{tikzpicture}
-        % Extract width, height, and skill value
-        \pgfmathsetmacro{\width}{\SKB@width}
-        \pgfmathsetmacro{\height}{\SKB@height}
-        \pgfmathsetmacro{\value}{\SKB@rounding}
-        \pgfmathsetmacro{\value}{\SKB@percent}
-
-        % Calculate the fill proportion
-        \pgfmathsetmacro{\fillwidth}{\width * (\value / 100)}
-
-        % Draw the background rectangle with rounded corners
-        \draw[fill=lightaccent, rounded corners=\SKB@rounding, draw=none] (0,0) rectangle (\width,\height);
-
-        % Draw the foreground rectangle with rounded corners and fill level
-        \draw[fill=accent, rounded corners=\SKB@rounding, draw=none] (0,0) rectangle (\fillwidth,\height);
-
-        % Determine the label position based on the layout key
-        \pgfmathsetmacro{\labelpos}{\SKB@layout}
-        \ifnum\labelpos=1
-            % Label the skill above the bar
-            \node[above right, anchor=west, inner sep=0pt] at (0, 0.25+\height) {\small{#2}};
-        \fi
-        \ifnum\labelpos=2
-            % Label the skill inside the bar with black text
-            \node[anchor=east, text=black, inner sep=0pt] at (-0.125, \height/2) {\small{#2}};
-        \fi
-        \ifnum\labelpos=3
-            % Label the skill inside the bar with white text
-            \node[anchor=west, text=white, inner sep=0pt] at (0.125, \height/2) {\small{#2}};
-        \fi
-    \end{tikzpicture}
-
-}
-\makeatother
-
-% block for skills with n cols
-\makeatletter
-% Define key-value pairs for the skill block
-\define@key{skills}{name}{\def\SK@name{#1}}
-% \define@key{skills}{cols}[1]{\def\SK@cols{#1}}
-\define@key{skills}{layout}[2]{\def\SK@layout{#1}}
-
-
-% Skill command with key-value pairs
-\NewDocumentCommand{\skills}{O{} m}{
-    \setkeys{skills}{name=,layout=2,#1}
-
-    % Determine the number of cols based on the `cols` key
-    \begin{switch}{\SK@layout}
-        \case{1}{
-            % \ifnum\SK@cols=1
-            %     #2
-            % \else
-            %     \setlength{\multicolsep}{0pt}
-            %     \begin{multicols}{\SK@cols}
-            %         \noindent
-            %         #2
-            %     \end{multicols}
-            % \fi
-        }
-        \case{2}{
-            \begin{minipage}[t]{0.20\textwidth} % 10% width
-                % Content for the first minipage
-                \textbf{\SK@name}
-            \end{minipage}%
-            \hfill
-            \begin{minipage}[t]{0.77\textwidth} % 90% width
-                % Content for the second minipage
-                % Description as a separate argument
-                \ifx#2\empty
-                    % Do nothing if no description
-                \else
-                    #2
-                \fi
-            \end{minipage}
-        }
-
-    \end{switch}
-
-    % if equals 1 then no multicols env
-
-
-    % Add vertical spacing after the entry
-    \vspace{\defaultvspacing}
-}
-\makeatother
-
-% block for certifications
-% should have title, awarding org, date, optional expiration date, and optional description, optional link
-
-\makeatletter
-% Define key-value pairs for the certification block
-\define@key{certification}{layout}[2]{\def\CERT@layout{#1}} % Default layout is 2
-\define@key{certification}{title}{\def\CERT@title{#1}} % Certification Title
-\define@key{certification}{organization}{\def\CERT@organization{#1}} % Awarding Organization
-\define@key{certification}{date}{\def\CERT@date{#1}} % Date
-\define@key{certification}{expiration}[]{\def\CERT@expiration{#1}} % Expiration Date (optional)
-\define@key{certification}{link}[]{\def\CERT@link{#1}} % Link to certification (optional)
-
-% Certification command with key-value pairs and a separate description argument
-\NewDocumentCommand{\cert}{O{} m}{
-    \setkeys{certification}{layout=1,title=,organization=,date=,expiration=,link=,#1}
-
-    % Determine the layout based on the `layout` key
-    \begin{switch}{\CERT@layout}
-        \case{1}{
-            % Case for 1-line layout
-            \begin{tabularx}{\textwidth}{@{}lXr@{}}
-                % Display the certification title and organization
-                \textit{\CERT@title},\ \CERT@organization
-                % Optionally include the expiration date if provided
-                \ifx\CERT@expiration\empty
-                    % Do nothing if expiration date is not provided
-                \else
-                    ~(Expires \CERT@expiration) % Add expiration date in parentheses if provided
-                \fi
-                % Align the date on the right
-                & \hfill
-                & \CERT@date
-            \end{tabularx}
-
-            % Description as a separate argument
-            \ifx#2\empty
-                % Do nothing if no description
-            \else
-                #2
-            \fi
-        }
-        \case{2}{
-            % Case for 2-line layout (default)
-            \begin{tabularx}{\textwidth}{@{}lXr@{}}
-                % Display the certification title
-                \textit{\CERT@title}
-                % Align the date on the right
-                & \hfill
-                & \CERT@date \\ % Certification Title and Date
-                % Display the awarding organization
-                \CERT@organization
-                % Optionally include the expiration date if provided
-                & \hfill
-                & \ifx\CERT@expiration\empty
-                    % Do nothing if no expiration date
-                \else
-                    \CERT@expiration
-                \fi
-            \end{tabularx}
-
-            % Description as a separate argument
-            \ifx#2\empty
-                % Do nothing if no description
-            \else
-                #2
-            \fi
-        }
-    \end{switch}
-
-    % % Add vertical spacing after the entry
-    % \vspace{\defaultvspacing}
-}
-\makeatother
-
-
-% block for teaching experience
-\makeatletter
-% Define key-value pairs for the teaching block
-\define@key{teaching}{layout}[2]{\def\TEACH@layout{#1}} % Default layout is 2
-\define@key{teaching}{course}{\def\TEACH@course{#1}} % Course title
-\define@key{teaching}{institution}{\def\TEACH@institution{#1}} % Institution Name
-\define@key{teaching}{location}{\def\TEACH@location{#1}} % Institution Location
-\define@key{teaching}{date}{\def\TEACH@date{#1}} % Date
-\define@key{teaching}{link}[]{\def\TEACH@link{#1}} % Link to course (optional)
-
-% Teaching command with key-value pairs and a separate description argument
-\NewDocumentCommand{\teaching}{O{} m}{
-    \setkeys{teaching}{layout=2,course=,institution=,location=,date=,link=,#1}
-
-    % Determine the layout based on the `layout` key
-    \begin{switch}{\TEACH@layout}
-        \case{1}{
-            % Case for 1-line layout
-            \begin{tabularx}{\textwidth}{@{}lXr@{}}
-                % Display the course title and institution
-                \textbf{\TEACH@course},\ \TEACH@institution
-                % Optionally include the location if provided
-                \ifx\TEACH@location\empty
-                    % Do nothing if location is not provided
-                \else
-                    ~(\TEACH@location) % Add location in parentheses if provided
-                \fi
-                % Align the date on the right
-                & \hfill
-                & \TEACH@date
-            \end{tabularx}
-
-            % Description as a separate argument
-            \ifx#2\empty
-                % Do nothing if no description
-            \else
-                #2
-            \fi
-        }
-        \case{2}{
-            % Case for 2-line layout (default)
-            \begin{tabularx}{\textwidth}{@{}lXr@{}}
-                % Display the course title
-                \textbf{\TEACH@course}
-                % Align the date on the right
-                & \hfill
-                & \TEACH@date \\ % Course title and Date
-                % Display the institution name
-                \TEACH@institution
-                % Optionally include the location if provided
-                & \hfill
-                & \ifx\TEACH@location\empty
-                    % Do nothing if no location
-                \else
-                    \TEACH@location
-                \fi
-            \end{tabularx}
-
-            % Description as a separate argument
-            \ifx#2\empty
-                % Do nothing if no description
-            \else
-                #2
-            \fi
-        }
-        \case{3}{
-            % todo make it possible to set the minipage proportions
-            \begin{minipage}[t]{0.20\textwidth} % 10% width
-                % Content for the first minipage
-                \TEACH@date
-            \end{minipage}%
-            \hfill
-            \begin{minipage}[t]{0.77\textwidth} % 90% width
-                % Content for the second minipage
-                \begin{tabularx}{\textwidth}{@{}lXr@{}}
-                    \textbf{\TEACH@course}
-                    & \hfill
-                    & %\TEACH@institution
-                    \ifx\TEACH@link\empty
-                        \TEACH@institution% Do nothing if link is empty
-                    \else
-                        % If link is provided, insert icon with href
-                        % \TEACH@institution ~\href{\TEACH@link}{\linkicon}
-                        ~\href{\TEACH@link}{\TEACH@institution}
-                    \fi
-
-                    % & \textit{\TEACH@location}
-                \end{tabularx}
-                % Handle the description as a separate argument if provided
-                \ifx#2\empty
-                    % Do nothing if #2 is empty
-                \else
-                    #2
-                \fi
-            \end{minipage}
-        }
-    \end{switch}
-
-    % Add vertical spacing after the entry
-    \vspace{\defaultvspacing}
-}
-\makeatother
-
-
-% block for field experience
-\makeatletter
-% Define key-value pairs for the field block
-\define@key{field}{layout}[2]{\def\FLD@layout{#1}} % Default layout is 2
-\define@key{field}{activity}{\def\FLD@activity{#1}} % What you did
-\define@key{field}{who}{\def\FLD@who{#1}} % Institutions, organizers, etc.
-\define@key{field}{location}{\def\FLD@location{#1}} % Institution Location
-\define@key{field}{date}{\def\FLD@date{#1}} % Date
-\define@key{field}{length}{\def\FLD@length{#1}} % length
-\define@key{field}{link}[]{\def\FLD@link{#1}} % Link to course (optional)
-
-% field command with key-value pairs and a separate description argument
-\NewDocumentCommand{\field}{O{} m}{
-    \setkeys{field}{layout=2,activity=,who=,location=,date=,length=,link=,#1}
-
-    % Determine the layout based on the `layout` key
-    \begin{switch}{\FLD@layout}
-        \case{1}{
-            % Case for 1-line layout
-            \begin{tabularx}{\textwidth}{@{}lXr@{}}
-                % Display the course title and institution
-                \textbf{\FLD@activity},\ \FLD@who
-                % Optionally include the location if provided
-                \ifx\FLD@location\empty
-                    % Do nothing if location is not provided
-                \else
-                    ~(\FLD@location) % Add location in parentheses if provided
-                \fi
-                % Align the date on the right
-                & \hfill
-                & \FLD@date
-                \ifx\FLD@length\empty
-                    % Do nothing if location is not provided
-                \else
-                    ~(\FLD@length) % Add location in parentheses if provided
-                \fi
-            \end{tabularx}
-
-            % Description as a separate argument
-            \ifx#2\empty
-                % Do nothing if no description
-            \else
-                #2
-            \fi
-        }
-        \case{2}{
-            % Case for 2-line layout (default)
-            \begin{tabularx}{\textwidth}{@{}lXr@{}}
-                % Display the course title
-                \textbf{\FLD@activity}
-                % Align the date on the right
-                & \hfill
-                & \FLD@date
-                \ifx\FLD@length\empty
-                    % Do nothing if location is not provided
-                \else
-                    ~(\FLD@length) % Add location in parentheses if provided
-                \fi
-                \\
-                % Display the institution name
-                \FLD@who
-                % Optionally include the location if provided
-                & \hfill
-                & \ifx\FLD@location\empty
-                    % Do nothing if no location
-                \else
-                    \FLD@location
-                \fi
-            \end{tabularx}
-
-            % Description as a separate argument
-            \ifx#2\empty
-                % Do nothing if no description
-            \else
-                #2
-            \fi
-        }
-        \case{3}{
-            % todo make it possible to set the minipage proportions
-            \begin{minipage}[t]{0.20\textwidth} % 10% width
-                % Content for the first minipage
-                \FLD@date \\
-                \ifx\FLD@length\empty
-                    % Do nothing if location is not provided
-                \else
-                    \textit{\small \FLD@length} % Add location in parentheses if provided
-                \fi
-            \end{minipage}%
-            \hfill
-            \begin{minipage}[t]{0.77\textwidth} % 90% width
-                % Content for the second minipage
-                \begin{tabularx}{\textwidth}{@{}lXr@{}}
-                    \textbf{\FLD@activity}
-                    & \hfill
-                    & \FLD@location
-                    % \\
-                    % \FLD@who
-                    % \ifx\FLD@link\empty
-                    %     \textit{\FLD@who}% Do nothing if link is empty
-                    % \else
-                    %     % If link is provided, insert icon with href
-                    %     % \FLD@who ~\href{\FLD@link}{\linkicon}
-                    %     ~\href{\FLD@link}{\textit{\FLD@who}}
-                    % \fi
-                    % & 1
-                    % & \textit{\FLD@location}
-                \end{tabularx}
-                \textit{\FLD@who}
-                % Handle the description as a separate argument if provided
-                \ifx#2\empty
-                    % Do nothing if #2 is empty
-                \else
-                    #2
-                \fi
-            \end{minipage}
-        }
-    \end{switch}
-
-    % Add vertical spacing after the entry
-    \vspace{\defaultvspacing}
-}
-\makeatother
-
-
-
-% suppress the annoying hbox overfull warning
-\hfuzz=11in
-
-% footer
-\newcommand{\lastupdated}{
-  \vfill
-  \begin{tightcenter}
-    \footnotesize{\color{halfblack}{Last updated: \printdayon\today}}
-  \end{tightcenter}
-}
-
-% Set up the fancyhdr style *after* the document begins
+        \in@{/}{#2}%
+        \ifin@\cv@isodaterange{#1}{#2}%             % two real dates
+        \else\cv@isoprintdate{#1}\textendash #2\fi  % open-ended: {} or {present}
+    \fi}
+\DeclareRobustCommand*\printdate[1]{%
+    \ifcvyearsonly\cv@setyear\cv@ya{#1}\cv@ya\else\cv@isoprintdate{#1}\fi}
+\newcommand{\cvyearsonly}{\cvyearsonlytrue\setlength{\cvdatewidth}{1in}}
+
+\NewDocumentCommand{\separator}{O{\defaultseparator}}{%
+    \hspace{\defaulthspacing}#1\hspace{\defaulthspacing}}
+
+% bullets for entry descriptions
+\newlist{cvitemize}{itemize}{1}
+\setlist[cvitemize,1]{label=\defaultbullet, leftmargin=1.3em, labelsep=0.4em,
+    itemsep=0pt, topsep=1pt, partopsep=0pt, parsep=0pt}
+
+% colors that cv.sty may redefine
+\definecolor{halfblack}{gray}{0.4}
+
+%% ---------------------------------------------------------- key helpers
+% \cv@defkeys{family}{key1,key2,...}  defines keys storing into \cv@family@key
+\newcommand{\cv@defkeys}[2]{\forcsvlist{\cv@defkey{#1}}{#2,layout}}
+\newcommand{\cv@defkey}[2]{\define@key{#1}{#2}{\csdef{cv@#1@#2}{##1}}}
+\newcommand{\cv@resetkeys}[2]{\forcsvlist{\cv@resetkey{#1}}{#2}}
+\newcommand{\cv@resetkey}[2]{\csdef{cv@#1@#2}{}}
+\newcommand{\cv@getkeys}[3]{\cv@resetkeys{#1}{#2}\setkeys{#1}{#3}}
+
+%% ------------------------------------------------------ vita vs. resume
+% Entries print only the vita essentials (date + one plain line). Extra fields
+% (location, amount, role, thesis, advisor, GPA, length, descriptions, ...) are
+% accepted but ignored unless you put \cvdetailstrue in the preamble.
+\newif\ifcvdetails
+\cvdetailsfalse
+
+%% ------------------------------------------------------- row primitives
+% A row: date (or label) in a left column, text hanging to its right.
+\newcommand{\cv@row}[2]{\cv@rowof{\cvdatewidth}{#1}{#2}}
+% The left text is set in a zero-depth box, so a label that wraps onto several
+% lines can never stretch the line spacing of the text beside it. If the label
+% is taller than the text, the missing lines are added after the row instead.
+\newcount\cv@labn
+\newcommand{\cv@rowof}[3]{%             {left column width}{left text}{text}
+    \setbox\z@\vbox{\hsize=\dimexpr#1-1em\relax\raggedright\noindent #2\strut\par
+                    \global\cv@labn=\prevgraf}%
+    \par\noindent\hangindent=#1\hangafter=1\relax
+    \raisebox{0pt}[\height][0pt]{\parbox[t]{\dimexpr#1-1em\relax}{\raggedright #2\strut}}%
+    \hspace{1em}#3\par
+    \ifnum\cv@labn>\prevgraf
+        \count@=\cv@labn \advance\count@ by -\prevgraf
+        \nobreak\vskip\count@\baselineskip
+    \fi}
+
+% A full-width row with a small hanging indent.
+\newcommand{\cv@plainrow}[1]{%
+    \par\noindent\hangindent=1.5em\hangafter=1\relax #1\par}
+
+% Description block, aligned with the text column.
+\newcommand{\cv@body}[1]{\ifcvdetails\cv@@body{#1}\fi}
+\newcommand{\cv@@body}[1]{%
+    \ifblank{#1}{}{%
+        \begin{list}{}{%
+            \setlength{\leftmargin}{\cvdatewidth}\setlength{\rightmargin}{0pt}%
+            \setlength{\labelwidth}{0pt}\setlength{\labelsep}{0pt}%
+            \setlength{\itemindent}{0pt}\setlength{\listparindent}{0pt}%
+            \setlength{\topsep}{1pt}\setlength{\partopsep}{0pt}%
+            \setlength{\parsep}{0pt}\setlength{\itemsep}{0pt}}%
+        \item[] #1
+        \end{list}}}
+
+% Comma-joined fields: skips empty ones, adds ", " between non-empty ones.
+\newif\ifcv@needsep
+\newcommand{\cv@sep}{,\space}
+\newcommand{\cv@part}[3][\cv@sep]{%      [separator]{key}{formatting command}
+    \ifcsempty{#2}{}{\ifcv@needsep #1\fi #3{\csuse{#2}}\cv@needseptrue}}
+\newcommand{\cv@linkpart}[2]{%           {text key}{link key}
+    \ifcsempty{#1}{}{%
+        \ifcv@needsep\cv@sep\fi
+        \ifcvdetails\ifcsempty{#2}{\csuse{#1}}{%
+            \edef\cv@tmpurl{\csuse{#2}}\href{\cv@tmpurl}{\csuse{#1}}}\else\csuse{#1}\fi%
+        \cv@needseptrue}}
+\newcommand{\cv@paren}[1]{(#1)}
+\newcommand{\cv@dlinkpart}[2]{\ifcvdetails\cv@linkpart{#1}{#2}\fi}
+\newcommand{\cv@dpart}[3][\cv@sep]{\ifcvdetails\cv@part[#1]{#2}{#3}\fi}
+
+%% -------------------------------------------------------------- header
+\cv@defkeys{cvheader}{alignment,firstname,lastname,subtitle,location}
+
+\NewDocumentCommand{\cvheader}{O{} +m}{%
+    \cv@resetkeys{cvheader}{firstname,lastname,subtitle,location}%
+    \csdef{cv@cvheader@alignment}{c}%
+    \setkeys{cvheader}{#1}%
+    \protected@xdef\cv@fullname{\csuse{cv@cvheader@firstname}\space\csuse{cv@cvheader@lastname}}%
+    \hypersetup{pdfauthor={\cv@fullname}, pdftitle={\cv@fullname\space -- Curriculum Vitae}}%
+    \let\cv@alignmacro\centering
+    \ifcsstring{cv@cvheader@alignment}{l}{\let\cv@alignmacro\raggedright}{}%
+    \ifcsstring{cv@cvheader@alignment}{r}{\let\cv@alignmacro\raggedleft}{}%
+    \begingroup
+        \cv@alignmacro
+        {\LARGE\bfseries\cv@fullname\par}%
+        \ifcsempty{cv@cvheader@subtitle}{}{\vspace{2pt}{\large\scshape\csuse{cv@cvheader@subtitle}\par}}%
+        \ifcsempty{cv@cvheader@location}{}{\vspace{5pt}\csuse{cv@cvheader@location}\par}%
+        \vspace{3pt}{\small #2\par}%
+    \endgroup
+    \vspace{4pt}}
+
+\NewDocumentCommand{\cvheaderlink}{m m o}{%   {url}{text}[icon]
+    \IfNoValueTF{#3}{\href{#1}{#2}}{\href{#1}{#3~#2}}}
+
+%% ------------------------------------------------------------ education
+\cv@defkeys{edu}{degree,name,location,date,thesis,advisor,gpa,link}
+
+\newcommand{\cv@thesis}[1]{Thesis: \textit{#1}}
+\newcommand{\cv@advisor}[1]{Advisor: #1}
+\newcommand{\cv@gpa}[1]{GPA: #1}
+\newcommand{\cv@eduextra}{%
+    \cv@dpart{cv@edu@thesis}{\cv@thesis}%
+    \cv@dpart{cv@edu@advisor}{\cv@advisor}%
+    \cv@dpart{cv@edu@gpa}{\cv@gpa}}
+
+\NewDocumentCommand{\edu}{O{} +G{}}{%
+    \cv@getkeys{edu}{degree,name,location,date,thesis,advisor,gpa,link}{#1}%
+    \cv@row{\csuse{cv@edu@date}}{%
+        \cv@needsepfalse
+        \cv@part{cv@edu@degree}{\@firstofone}%
+        \cv@linkpart{cv@edu@name}{cv@edu@link}%
+        \cv@dpart{cv@edu@location}{\@firstofone}%
+        \cv@eduextra}%
+    \cv@body{#2}%
+    \addvspace{\defaultvspacing}}
+
+%% ----------------------------------------------------------- experience
+\cv@defkeys{experience}{title,department,company,location,date,link}
+
+\NewDocumentCommand{\experience}{O{} +G{}}{%
+    \cv@getkeys{experience}{title,department,company,location,date,link}{#1}%
+    \cv@row{\csuse{cv@experience@date}}{%
+        \cv@needsepfalse
+        \cv@part{cv@experience@title}{\@firstofone}%
+        \cv@dpart{cv@experience@department}{\@firstofone}%
+        \cv@linkpart{cv@experience@company}{cv@experience@link}%
+        \cv@dpart{cv@experience@location}{\@firstofone}}%
+    \cv@body{#2}%
+    \addvspace{\defaultvspacing}}
+
+%% ------------------------------------------------------------- awards
+\cv@defkeys{award}{title,organization,amount,date}
+
+\NewDocumentCommand{\award}{O{} +G{}}{%
+    \cv@getkeys{award}{title,organization,amount,date}{#1}%
+    \cv@row{\csuse{cv@award@date}}{%
+        \cv@needsepfalse
+        \cv@part{cv@award@title}{\@firstofone}%
+        \cv@part{cv@award@organization}{\@firstofone}%
+        \cv@dpart[~]{cv@award@amount}{\cv@paren}}%
+    \cv@body{#2}%
+    \addvspace{\defaultvspacing}}
+
+%% ------------------------------------------------------------- grants
+\cv@defkeys{grant}{title,agency,number,role,amount,date}
+
+\NewDocumentCommand{\grant}{O{} +G{}}{%
+    \cv@getkeys{grant}{title,agency,number,role,amount,date}{#1}%
+    \cv@row{\csuse{cv@grant@date}}{%
+        \cv@needsepfalse
+        \cv@part{cv@grant@title}{\@firstofone}%
+        \cv@part{cv@grant@agency}{\@firstofone}%
+        \cv@dpart[~]{cv@grant@number}{\cv@paren}%
+        \cv@dpart{cv@grant@role}{\@firstofone}%
+        \cv@dpart{cv@grant@amount}{\@firstofone}}%
+    \cv@body{#2}%
+    \addvspace{\defaultvspacing}}
+
+%% ----------------------------------------------------------- teaching
+% Billen-style: courses grouped under a level label in the left column,
+% terms in parentheses after the course.
+%   \teaching[level={Undergraduate}, course={GEL 50: Physical Geology},
+%             role={TA}, date={Fall 2024, Winter 2025}]{optional bullets}
+% The level label prints only when it changes, so keep same-level courses
+% together. Institution, location, link and the braced description show
+% only with \cvdetailstrue.
+\cv@defkeys{teaching}{level,course,role,institution,location,date,link}
+\gdef\cv@lastlevel{}
+
+\NewDocumentCommand{\teaching}{O{} +G{}}{%
+    \cv@getkeys{teaching}{level,course,role,institution,location,date,link}{#1}%
+    \edef\cv@curlevel{\csuse{cv@teaching@level}}%
+    \ifdefequal{\cv@curlevel}{\cv@lastlevel}{%
+        \def\cv@levellabel{}%
+    }{%
+        \ifdefempty{\cv@lastlevel}{}{\addvspace{4pt}}%
+        \def\cv@levellabel{\cv@curlevel}%
+        \global\let\cv@lastlevel\cv@curlevel
+    }%
+    \cv@row{\cv@levellabel}{%
+        \cv@needsepfalse
+        \cv@part{cv@teaching@course}{\@firstofone}%
+        \cv@part{cv@teaching@role}{\@firstofone}%
+        \cv@dlinkpart{cv@teaching@institution}{cv@teaching@link}%
+        \cv@dpart{cv@teaching@location}{\@firstofone}%
+        \cv@part[~]{cv@teaching@date}{\cv@paren}}%
+    \cv@body{#2}%
+    \addvspace{\defaultitemvspacing}}
+
+%% ------------------------------------------------------ field experience
+\cv@defkeys{field}{role,activity,who,location,length,date,link}
+
+\NewDocumentCommand{\field}{O{} +G{}}{%
+    \cv@getkeys{field}{role,activity,who,location,length,date,link}{#1}%
+    \cv@row{\csuse{cv@field@date}}{%
+        \cv@needsepfalse
+        \cv@part{cv@field@role}{\@firstofone}%
+        \cv@part{cv@field@activity}{\@firstofone}%
+        \cv@linkpart{cv@field@who}{cv@field@link}%
+        \cv@dpart{cv@field@location}{\@firstofone}%
+        \cv@dpart[~]{cv@field@length}{\cv@paren}}%
+    \cv@body{#2}%
+    \addvspace{\defaultvspacing}}
+
+%% ------------------------------------------------------ certifications
+\cv@defkeys{certification}{title,organization,expiration,date,link}
+
+\NewDocumentCommand{\cert}{O{} +G{}}{%
+    \cv@getkeys{certification}{title,organization,expiration,date,link}{#1}%
+    \cv@row{\csuse{cv@certification@date}}{%
+        \cv@needsepfalse
+        \cv@part{cv@certification@title}{\@firstofone}%
+        \cv@linkpart{cv@certification@organization}{cv@certification@link}%
+        \ifcvdetails\ifcsempty{cv@certification@expiration}{}{\space(Expires \csuse{cv@certification@expiration})}\fi}%
+    \cv@body{#2}%
+    \addvspace{\defaultvspacing}}
+
+%% -------------------------------------------------------------- skills
+\cv@defkeys{skills}{name}
+
+% The label column is at least \cvskillwidth, and grows to fit the longest
+% label (measured on the previous run and stored in the .aux file), so labels
+% never wrap. The first compile uses \cvskillwidth; the second is exact.
+\newlength{\cv@skillrun}
+\newlength{\cv@skillw}
+\newlength{\cv@tmpw}
+\providecommand{\cv@skillmax}{0pt}
+\AtEndDocument{\immediate\write\@auxout{\string\gdef\string\cv@skillmax{\the\cv@skillrun}}}
+
+\NewDocumentCommand{\skills}{O{} +G{}}{%
+    \cv@getkeys{skills}{name}{#1}%
+    \settowidth{\cv@tmpw}{\csuse{cv@skills@name}}%
+    \ifdim\cv@tmpw>\cv@skillrun\global\cv@skillrun=\cv@tmpw\fi
+    \setlength{\cv@skillw}{\cvskillwidth}%
+    \ifdim\dimexpr\cv@skillmax+1.5em\relax>\cv@skillw
+        \setlength{\cv@skillw}{\dimexpr\cv@skillmax+1.5em\relax}\fi
+    \cv@rowof{\cv@skillw}{\csuse{cv@skills@name}}{#2}%
+    \addvspace{\defaultitemvspacing}}
+
+%% ----------------------------------------------------- generic list row
+\cv@defkeys{cvitem}{date}
+
+\NewDocumentCommand{\cvitem}{O{} +G{}}{%
+    \cv@getkeys{cvitem}{date}{#1}%
+    \ifcsempty{cv@cvitem@date}{\cv@plainrow{#2}}{\cv@row{\csuse{cv@cvitem@date}}{#2}}%
+    \addvspace{\defaultitemvspacing}}
+
+%% ------------------------------------------------------- bibliography
+% One bibliography block per file, with optional \printbibliography filters,
+% e.g. \cvbib[keyword=report]{Papers.bib}  or  \cvbib[notkeyword=report]{Papers.bib}
+\NewDocumentCommand{\cvbib}{O{} m}{%
+    \begin{refsection}[#2]\nocite{*}%
+    \printbibliography[heading=none,#1]%
+    \end{refsection}}
+
+% Bold your last name in every author list.
+\newcommand{\cvboldauthor}[1]{%
+    \DeclareSourcemap{\maps[datatype=bibtex]{\map{%
+        \step[fieldsource=author,
+              match=\regexp{(.*?)(#1)(.*)},
+              replace=\regexp{$1\\textbf{$2}$3}]}}}}
+
+%% --------------------------------------------------------- page footer
+% Name, "Page X of Y" and revision date on every page.
 \AtBeginDocument{%
-  \pagestyle{fancy}
-  \fancyhf{}                       % clear header/footer
-%   \fancyfoot[C]{\footnotesize{\color{halfblack}{Last updated: \printdayon\today}}}      % center footer
-%   \quad (Page \thepage/\pageref{LastPage})
-  \renewcommand{\headrulewidth}{0pt}
-  \renewcommand{\footrulewidth}{0pt}
-}
+    \pagestyle{fancy}\fancyhf{}%
+    \renewcommand{\headrulewidth}{0pt}\renewcommand{\footrulewidth}{0pt}%
+    \fancyfoot[L]{\footnotesize\color{black!65}\cv@fullname}%
+    \fancyfoot[C]{\footnotesize\color{black!65}Page \thepage\ of \pageref*{LastPage}}%
+    \fancyfoot[R]{\footnotesize\color{black!65}Updated \today}}
+\providecommand{\cv@fullname}{}
 
-% make sure the event title (e.g. AGU23) is printed for @misc entries
-\renewbibmacro*{title}{%
-  \printfield{title}%
-  \iffieldundef{eventtitle}{}{\setunit~.\printfield{eventtitle}}%
-  \setunit{\adddot\space}%
-%   \printfield{subtitle}%
-  \newunit
-}
-
-% add + to talks
-% \renewbibmacro*{author}{%
-%   \ifentrytype{misc}{%
-%     \ssup{+}
-%   }{}%
-%   \printnames{author}%
-% }
-
-% Format venue and location fields
-\DeclareFieldFormat{venue}{\textit{#1}}
-\DeclareFieldFormat{location}{#1}
-
-% Custom driver for misc entries to include venue
-\DeclareBibliographyDriver{misc}{%
-  \usebibmacro{bibindex}%
-  \usebibmacro{begentry}%
-  \usebibmacro{author/translator+others}%
-  \setunit{\printdelim{nametitledelim}}\newblock
-  \usebibmacro{title}%
-  \newunit\newblock
-  \printfield{note}%
-  \newunit\newblock
-  % Add type if present
-  \iffieldundef{type}{}{%
-    \printfield{type}%
-    \setunit{\addcomma\space}%
-  }%
-  % Add venue information
-  \iffieldundef{venue}{}{%
-    \printfield{venue}%
-  }%
-  \setunit{\adddot\space}\newblock
-  \usebibmacro{url+urldate}%
-  \setunit{\space}%
-  % Add date in parentheses at the end
-  \printtext[parens]{\usebibmacro{date}}%
-  \newunit\newblock
-  \usebibmacro{addendum+pubstate}%
-  \setunit{\bibpagerefpunct}\newblock
-  \usebibmacro{pageref}%
-  \newunit\newblock
-  \iftoggle{bbx:related}
-    {\usebibmacro{related:init}%
-     \usebibmacro{related}}
-    {}%
-  \usebibmacro{finentry}%
-}
-
-% bibliography name highlighting
-\DeclareSourcemap{
-  \maps[datatype=bibtex]{
-    \map{
-      % Match last name 'Doe' in author field and bold it
-      \step[fieldsource=author,
-            match=\regexp{(.*?)(Redick)(.*)},
-            replace=\regexp{$1\\textbf{$2}$3}]
-    }
-    % \map{
-    %   % Add more last names if needed
-    %   \step[fieldsource=author,
-    %         match=\regexp{(.*?)(Tarling)(.*)},
-    %         replace=\regexp{$1\\textbf{$2}$3}]
-    % }
-  }
-}
-
-% this one works (bolds full name), but will expand the first name
-% \DeclareSourcemap{
-%   \maps[datatype=bibtex]{
-%     \map{
-%       \step[fieldsource=author,
-%             match=\regexp{([^,]*Redick[^,]*(?:, [^,]*)?)(?=\s+and|\s*$)},
-%             replace=\regexp{\\textbf{$1}}]
-%     }
-%   }
-% }
+% kept so old files calling it still compile (the footer now shows the date)
+\newcommand{\lastupdated}{}

@@ -1,94 +1,74 @@
 % !TeX root = cv.tex
-\documentclass{cv} % custom class file
-\usepackage{cv} % custom styling
+
+\documentclass{cv}        % layout + entry commands   (options: 11pt default, 12pt, a4paper)
+\usepackage{cv}           % colors, headings, bibliography style
 
 %% PREAMBLE %%
 \usepackage[english]{babel}
 
-%% SET DEFAULTS %%
-% \renewcommand{\defaultseparator}{$|$} % ex. set the default separator
-\renewcommand{\defaultvspacing}{6pt}
+%% OPTIONAL TWEAKS %%
+% \renewcommand{\defaultvspacing}{6pt}      % gap between entries
+% \setlength{\cvdatewidth}{1.3in}           % width of the left (date) column
+% \geometry{margin=0.9in}                   % page margins
 
-% add bib resources
-\addbibresource{Papers.bib}
+% bibliography files
+\addbibresource{Publications.bib}
 \addbibresource{Talks.bib}
 \addbibresource{Abstracts.bib}
 \addbibresource{Posts.bib}
 
-%% END PREAMBLE %%
+% bold your last name in all author lists
+\cvboldauthor{Redick}
+\cvyearsonly
 
 %% BEGIN DOCUMENT %%
 \begin{document}
 
-%% cv HEADER %%
+
+%% HEADER %%
+% alignment=c (default) | l | r.  Use \\ to start a new contact line.
 \cvheader[
-    alignment=r,
     firstname=Nathalie,
     lastname=Redick,
-    subtitle={curriculum vitae\\}
-    % location={Davis, California}
+    subtitle={Curriculum Vitae}
+    % location={Department of Earth and Planetary Sciences, University of California, Davis}
 ]{
-    % todo make it possible to have vertical links
-    % todo make personal website more clear/add it
-    % \inlinelocation{Davis, CA}\separator
-    \cvheaderlink{tel:+15184104084}{+1 (518) 410-4084}[\faPhone]\separator
-    \cvheaderlink{mailto:nrredick@ucdavis.edu}{nrredick@ucdavis.edu}[\faEnvelope]\separator
-    \cvheaderlink{https://linkedin.com/in/nredick}{nredick}[\faLinkedin]\separator
-    \cvheaderlink{https://github.com/nredick}{nredick}[\faGithub]\separator
-    \cvheaderlink{https://orcid.org/0009-0005-5028-5299}{0009-0005-5028-5299}[\faOrcid] %\separator
-    % \cvheaderlink{https://nredick.github.io}{nredick.github.io}[\faGlobe]
+    \cvheaderlink{mailto:redick@wustl.edu}{redick@wustl.edu}\separator
+    \cvheaderlink{tel:+15184104084}{+1 (518) 410-4084}\\
+    \cvheaderlink{https://orcid.org/0009-0005-5028-5299}{ORCID 0009-0005-5028-5299}\separator
+    \cvheaderlink{https://github.com/nredick}{github.com/nredick}\separator
+    \cvheaderlink{https://linkedin.com/in/nredick}{linkedin.com/in/nredick}
 }
 
-\vspace{0.5em}
-% \section{Objective}
-
-% Masters student in Geophysics at UC Davis seeking a summer internship with NASA Jet Propulsion Laboratory working on a project related to the geosciences, machine learning \& data science, or software development.
-
+%% BODY: strongest material first, each section reverse-chronological %%
 \input{sections/education.tex}
-
 \input{sections/experience.tex}
-
-\section{Publications \& Talks}
-
-\subsection{Papers}
-\begin{refsection}[Papers.bib]
-\nocite{*}
-\printbibliography[heading=none]
-\end{refsection}
-
-\subsection{Conference Abstracts}
-\nocite{*}
-\begin{refsection}[Abstracts.bib]
-\nocite{*}
-\printbibliography[heading=none]
-\end{refsection}
-
-\subsection{Talks}
-\nocite{*}
-\begin{refsection}[Talks.bib]
-\nocite{*}
-\printbibliography[heading=none]
-\end{refsection}
-
-\subsection{Blog Posts}
-\nocite{*}
-\begin{refsection}[Posts.bib]
-\nocite{*}
-\printbibliography[heading=none]
-\end{refsection}
-
-\input{sections/field.tex}
-
-% \input{sections/research.tex}
-
-\input{sections/service.tex}
-
-\input{sections/teaching.tex}
-
-\input{sections/skills.tex}
-
 \input{sections/awards.tex}
 
+\section{Publications \& Presentations}
+
+\subsection{Peer-Reviewed Publications}
+\cvbib[notkeyword=report]{Publications.bib}     % everything in Publications.bib except reports
+
+\subsection{Technical Reports}
+\cvbib[keyword=report]{Publications.bib}        % entries with  keywords = {report}
+
+\subsection{Invited Talks}
+\cvbib[keyword=invited]{Talks.bib}
+
+\subsection{Talks}
+\cvbib[keyword=external]{Talks.bib}
+
+\subsection{Conference Abstracts}
+\cvbib{Abstracts.bib}
+
+% \subsection{Public Writing}
+% \cvbib{Posts.bib}
+
+\input{sections/field.tex}
+\input{sections/teaching.tex}
+\input{sections/service.tex}
+\input{sections/skills.tex}
 \input{sections/certs.tex}
 
 %% END DOCUMENT %%
