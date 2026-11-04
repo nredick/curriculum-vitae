@@ -23,7 +23,7 @@
 %% The old `layout=` key is still accepted and ignored.
 
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesClass{cv}[2026/11/03 v1.6 Academic curriculum vitae class]
+\ProvidesClass{cv}[2026/11/03 v1.8 Academic curriculum vitae class]
 
 % pass options such as 12pt or a4paper through to the base class
 \DeclareOption*{\PassOptionsToClass{\CurrentOption}{article}}
@@ -31,17 +31,22 @@
 \LoadClass[11pt]{article}
 
 %% ---------------------------------------------------------------- fonts
-
+% Times-like serif that works with pdfLaTeX, LuaLaTeX and XeLaTeX.
+%   pdfLaTeX:        T1 encoding + Times (mathptmx)
+%   LuaLaTeX/XeLaTeX: Unicode TeX Gyre Termes,
+%                     so em dashes, curly quotes and accents work when typed directly
 \RequirePackage{iftex}
 \ifPDFTeX
     \RequirePackage[T1]{fontenc}
-    \RequirePackage{mathptmx}
+    \RequirePackage{mathptmx}         % alternatives: charter, mathpazo, libertine
 \else
     \RequirePackage{fontspec}
     \defaultfontfeatures{Ligatures=TeX}
     \setmainfont{STIXTwoText}
 \fi
 \RequirePackage{microtype}
+% letter-spacing (microtype); XeLaTeX has none, so it just prints the text
+\ifXeTeX\newcommand{\cv@ls}[2][]{#2}\else\newcommand{\cv@ls}[2][]{\textls[#1]{#2}}\fi
 
 %% ------------------------------------------------------------ utilities
 \RequirePackage{xparse}
@@ -71,7 +76,9 @@
 \setlength{\headheight}{14pt}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{0pt}
-\AtBeginDocument{\raggedright}   % no stretched word spacing in hanging lines
+\newlength{\cvindent}            % indent of all section content from the margin
+\setlength{\cvindent}{0.2in}      % (section headings and their rules stay flush; 0pt = no indent)
+\AtBeginDocument{\raggedright\setlength{\leftskip}{\cvindent}}  % ragged right, indented content
 \hfuzz=11in                      % silence overfull-box warnings for long URLs
 \setcounter{secnumdepth}{0}      % headings are never numbered
 
@@ -97,7 +104,7 @@
 \newcommand{\defaultseparator}{\textbullet}
 \newcommand{\defaultbullet}{\textendash}
 \newlength{\cvdatewidth}                % width of the left (date) column
-\setlength{\cvdatewidth}{1.25in}
+\setlength{\cvdatewidth}{1.6in}
 \newlength{\cvskillwidth}               % width of the \skills label column
 \setlength{\cvskillwidth}{1.75in}
 
@@ -123,7 +130,7 @@
     \fi}
 \DeclareRobustCommand*\printdate[1]{%
     \ifcvyearsonly\cv@setyear\cv@ya{#1}\cv@ya\else\cv@isoprintdate{#1}\fi}
-\newcommand{\cvyearsonly}{\cvyearsonlytrue\setlength{\cvdatewidth}{1in}}
+\newcommand{\cvyearsonly}{\cvyearsonlytrue\setlength{\cvdatewidth}{0.8in}}
 
 \NewDocumentCommand{\separator}{O{\defaultseparator}}{%
     \hspace{\defaulthspacing}#1\hspace{\defaulthspacing}}
@@ -198,6 +205,7 @@
             \edef\cv@tmpurl{\csuse{#2}}\href{\cv@tmpurl}{\csuse{#1}}}\else\csuse{#1}\fi%
         \cv@needseptrue}}
 \newcommand{\cv@paren}[1]{(#1)}
+\newcommand{\cv@brack}[1]{[#1]}
 \newcommand{\cv@dlinkpart}[2]{\ifcvdetails\cv@linkpart{#1}{#2}\fi}
 \newcommand{\cv@dpart}[3][\cv@sep]{\ifcvdetails\cv@part[#1]{#2}{#3}\fi}
 
@@ -216,7 +224,7 @@
     \begingroup
         \cv@alignmacro
         {\LARGE\bfseries\cv@fullname\par}%
-        \ifcsempty{cv@cvheader@subtitle}{}{\vspace{2pt}{\large\scshape\csuse{cv@cvheader@subtitle}\par}}%
+        \ifcsempty{cv@cvheader@subtitle}{}{\vspace{2pt}{\normalsize\cv@ls[80]{\MakeUppercase{\csuse{cv@cvheader@subtitle}}}\par}}%
         \ifcsempty{cv@cvheader@location}{}{\vspace{5pt}\csuse{cv@cvheader@location}\par}%
         \vspace{3pt}{\small #2\par}%
     \endgroup
@@ -270,7 +278,7 @@
         \cv@needsepfalse
         \cv@part{cv@award@title}{\@firstofone}%
         \cv@part{cv@award@organization}{\@firstofone}%
-        \cv@dpart[~]{cv@award@amount}{\cv@paren}}%
+        \cv@part[~]{cv@award@amount}{\cv@brack}}%
     \cv@body{#2}%
     \addvspace{\defaultvspacing}}
 
@@ -380,7 +388,7 @@
 
 %% ------------------------------------------------------- bibliography
 % One bibliography block per file, with optional \printbibliography filters,
-% e.g. \cvbib[keyword=report]{Papers.bib}  or  \cvbib[notkeyword=report]{Papers.bib}
+% e.g. \cvbib[keyword=report]{Publications.bib}  or  \cvbib[notkeyword=report]{Publications.bib}
 \NewDocumentCommand{\cvbib}{O{} m}{%
     \begin{refsection}[#2]\nocite{*}%
     \printbibliography[heading=none,#1]%

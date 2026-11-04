@@ -1,5 +1,4 @@
 % !TeX root = cv.tex
-
 \documentclass{cv}        % layout + entry commands   (options: 11pt default, 12pt, a4paper)
 \usepackage{cv}           % colors, headings, bibliography style
 
@@ -7,9 +6,11 @@
 \usepackage[english]{babel}
 
 %% OPTIONAL TWEAKS %%
+\cvyearsonly                                  % dates print as years only (remove for month + year)
 % \renewcommand{\defaultvspacing}{6pt}      % gap between entries
 % \setlength{\cvdatewidth}{1.3in}           % width of the left (date) column
 % \geometry{margin=0.9in}                   % page margins
+% \setlength{\cvindent}{0.2in}              % indent of section content (0pt = flush)
 
 % bibliography files
 \addbibresource{Publications.bib}
@@ -19,19 +20,17 @@
 
 % bold your last name in all author lists
 \cvboldauthor{Redick}
-\cvyearsonly
 
 %% BEGIN DOCUMENT %%
 \begin{document}
 
-
 %% HEADER %%
 % alignment=c (default) | l | r.  Use \\ to start a new contact line.
 \cvheader[
-    firstname=Nathalie,
+    firstname=Nathalie R.,
     lastname=Redick,
     subtitle={Curriculum Vitae}
-    % location={Department of Earth and Planetary Sciences, University of California, Davis}
+    % location={Department of Earth and Planetary Sciences, University of California--Davis}
 ]{
     \cvheaderlink{mailto:redick@wustl.edu}{redick@wustl.edu}\separator
     \cvheaderlink{tel:+15184104084}{+1 (518) 410-4084}\\
@@ -52,11 +51,10 @@
 
 \subsection{Technical Reports}
 \cvbib[keyword=report]{Publications.bib}        % entries with  keywords = {report}
-
 \subsection{Invited Talks}
 \cvbib[keyword=invited]{Talks.bib}
 
-\subsection{Talks}
+\subsection{Conference Talks}
 \cvbib[keyword=external]{Talks.bib}
 
 \subsection{Conference Abstracts}
@@ -66,10 +64,12 @@
 % \cvbib{Posts.bib}
 
 \input{sections/field.tex}
-\input{sections/teaching.tex}
+% todo update formatting for teaching section
+% \input{sections/teaching.tex}
 \input{sections/service.tex}
+\input{sections/development.tex}
 \input{sections/skills.tex}
-\input{sections/certs.tex}
+% \input{sections/certs.tex}
 
 %% END DOCUMENT %%
 \end{document}

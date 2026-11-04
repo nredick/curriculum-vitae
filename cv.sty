@@ -20,9 +20,9 @@
 % SECTION: bold, letter-spaced capitals over a thin rule
 % Subsection: bold, mixed case          Subsubsection: italic
 \RequirePackage{titlesec}
-\newcommand{\cv@sectionhead}[1]{\textls[60]{\MakeUppercase{#1}}}
-\titleformat{\section}[block]{\normalsize\bfseries\raggedright}{}{0em}{\cv@sectionhead}[\vspace{1pt}\titlerule]
-\titleformat{\subsection}[block]{\normalsize\scshape\bfseries\raggedright}{}{0em}{}
+\newcommand{\cv@sectionhead}[1]{\cv@ls[60]{#1}}
+\titleformat{\section}[block]{\normalsize\scshape\bfseries\raggedright}{}{0em}{\cv@sectionhead}[\vspace{1pt}\titlerule]
+\titleformat{\subsection}[block]{\normalsize\bfseries\raggedright}{}{0em}{}
 \titleformat{\subsubsection}[block]{\normalsize\itshape\raggedright}{}{0em}{}
 \titlespacing*{\section}{0pt}{14pt plus 3pt minus 2pt}{6pt}
 \titlespacing*{\subsection}{0pt}{8pt plus 2pt minus 1pt}{4pt}
@@ -36,7 +36,7 @@
 
 \defbibenvironment{bibliography}
   {\list{}{%
-     \setlength{\leftmargin}{\bibhang}%
+     \setlength{\leftmargin}{\dimexpr\bibhang+\cvindent\relax}%
      \setlength{\itemindent}{-\bibhang}%
      \setlength{\labelwidth}{0pt}%
      \setlength{\labelsep}{0pt}%
