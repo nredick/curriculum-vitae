@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DIR: .
-      FILE: cv.tex
+      FILE: cv
     steps:
       - name: Checkout
         uses: actions/checkout@v7
