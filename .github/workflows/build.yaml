@@ -14,7 +14,7 @@ jobs:
       - name: Compile PDF
         uses: dante-ev/latex-action@latest
         with:
-          root_file: ${{ env.FILE }}
+          root_file: ${{ env.FILE }}.tex
           working_directory: ${{ env.DIR }}
           extra_system_packages: biblatex
       - name: Move PDF Artifact
