@@ -18,7 +18,7 @@ jobs:
           working_directory: ${{ env.DIR }}
           extra_system_packages: biblatex
       - name: Move PDF Artifact
-        run: mkdir -p github_artifacts && mv ${{ env.DIR }}/${{ env.FILE }}.pdf ./github_artifacts/
+        run: mkdir -p github_deploy && find github_artifacts -name "cv.pdf" -exec mv {} github_deploy/ \;
       - name: Upload PDF As Artifact
         uses: actions/upload-artifact@v7
         with:
