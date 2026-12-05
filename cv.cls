@@ -92,6 +92,7 @@
 \RequirePackage[
     backend=biber,
     style=nature,     % nature, authoryear, numeric, ieee, ...
+    doi=true,
     sorting=ydnt,     % year (descending), name, title
     date=year,
     maxnames=99,      % a CV lists every author
@@ -239,10 +240,20 @@
 \newcommand{\cv@thesis}[1]{Thesis: \textit{#1}}
 \newcommand{\cv@advisor}[1]{Advisor: #1}
 \newcommand{\cv@gpa}[1]{GPA: #1}
+% first line: GPA only (hidden unless \cvdetailstrue, like the other extras)
 \newcommand{\cv@eduextra}{%
-    \cv@dpart{cv@edu@thesis}{\cv@thesis}%
-    \cv@dpart{cv@edu@advisor}{\cv@advisor}%
     \cv@dpart{cv@edu@gpa}{\cv@gpa}}
+
+% second line: thesis and/or advisor, under the degree and university
+\newcommand{\cv@eduthesisrow}{%
+    \cv@row{}{%
+        \cv@needsepfalse
+        \cv@part{cv@edu@thesis}{\cv@thesis}%
+        \cv@part{cv@edu@advisor}{\cv@advisor}}}
+\newcommand{\cv@eduthesisline}{%
+    \ifcsempty{cv@edu@thesis}%
+        {\ifcsempty{cv@edu@advisor}{}{\cv@eduthesisrow}}%
+        {\cv@eduthesisrow}}
 
 \NewDocumentCommand{\edu}{O{} +G{}}{%
     \cv@getkeys{edu}{degree,name,location,date,thesis,advisor,gpa,link}{#1}%
@@ -252,6 +263,7 @@
         \cv@linkpart{cv@edu@name}{cv@edu@link}%
         \cv@dpart{cv@edu@location}{\@firstofone}%
         \cv@eduextra}%
+    \cv@eduthesisline
     \cv@body{#2}%
     \addvspace{\defaultvspacing}}
 
@@ -403,13 +415,13 @@
 
 %% --------------------------------------------------------- page footer
 % Name, "Page X of Y" and revision date on every page.
-\AtBeginDocument{%
-    \pagestyle{fancy}\fancyhf{}%
-    \renewcommand{\headrulewidth}{0pt}\renewcommand{\footrulewidth}{0pt}%
-    \fancyfoot[L]{\footnotesize\color{black!65}\cv@fullname}%
-    \fancyfoot[C]{\footnotesize\color{black!65}Page \thepage\ of \pageref*{LastPage}}%
-    \fancyfoot[R]{\footnotesize\color{black!65}Updated \today}}
-\providecommand{\cv@fullname}{}
+% \AtBeginDocument{%
+%     \pagestyle{fancy}\fancyhf{}%
+%     \renewcommand{\headrulewidth}{0pt}\renewcommand{\footrulewidth}{0pt}%
+%     \fancyfoot[L]{\footnotesize\color{black!65}\cv@fullname}%
+%     \fancyfoot[C]{\footnotesize\color{black!65}Page \thepage\ of \pageref*{LastPage}}%
+%     \fancyfoot[R]{\footnotesize\color{black!65}Updated \today}}
+% \providecommand{\cv@fullname}{}
 
-% kept so old files calling it still compile (the footer now shows the date)
-\newcommand{\lastupdated}{}
+% % kept so old files calling it still compile (the footer now shows the date)
+% \newcommand{\lastupdated}{}
