@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DIR: .
-      FILE: cv.tex # desired tex/pdf file name (without extension)
+      FILE: cv.tex
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -18,7 +18,7 @@ jobs:
           working_directory: ${{ env.DIR }}
           extra_system_packages: biblatex
       - name: Move PDF Artifact
-        run: mkdir -p github_deploy && find github_artifacts -name "cv.pdf" -exec mv {} github_deploy/ \;
+        run: mkdir -p github_artifacts && mv ${{ env.DIR }}/${{ env.FILE }}.pdf ./github_artifacts/
       - name: Upload PDF As Artifact
         uses: actions/upload-artifact@v7
         with:
@@ -35,7 +35,7 @@ jobs:
         with:
           path: github_artifacts
       - name: Move
-        run: mkdir -p github_deploy && mv github_artifacts/*/* github_deploy
+        run: mkdir -p github_deploy && find github_artifacts -name "cv.pdf" -exec mv {} github_deploy/ \;
       - name: Deploy On Orphan Branch
         uses: peaceiris/actions-gh-pages@v4
         with:
